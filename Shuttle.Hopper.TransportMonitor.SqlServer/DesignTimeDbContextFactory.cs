@@ -9,7 +9,12 @@ public class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<TransportM
 {
     public TransportMonitorDbContext CreateDbContext(string[] args)
     {
-        var optionsBuilder = new DbContextOptionsBuilder<TransportMonitorDbContext>();
+        var connectionString = GetConnectionString(args);
+
+        if (connectionString != null)
+        {
+            return CreateDbContext(connectionString, new() { ConnectionString = connectionString });
+        }
 
         var configuration = new ConfigurationBuilder()
             .AddUserSecrets<DesignTimeDbContextFactory>()
@@ -25,10 +30,32 @@ public class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<TransportM
         Console.WriteLine($"[DesignTimeDbContextFactory] : ConnectionString = '{transportMonitorDbContextOptions.ConnectionString}'");
         Console.WriteLine($"[DesignTimeDbContextFactory] : Schema = '{transportMonitorDbContextOptions.Schema}'");
 
-        var connectionString = configuration.GetConnectionString(transportMonitorDbContextOptions.ConnectionString);
+        return CreateDbContext(configuration.GetConnectionString(transportMonitorDbContextOptions.ConnectionString), transportMonitorDbContextOptions);
+    }
 
-        optionsBuilder.UseSqlServer(connectionString, builder => builder.MigrationsHistoryTable("__EFMigrationsHistory", transportMonitorDbContextOptions.Schema));
+    private static TransportMonitorDbContext CreateDbContext(string? connectionString, TransportMonitorSqlServerOptions options)
+    {
+        var optionsBuilder = new DbContextOptionsBuilder<TransportMonitorDbContext>();
 
-        return new(optionsBuilder.Options, Options.Create(transportMonitorDbContextOptions));
+        optionsBuilder.UseSqlServer(connectionString, builder => builder.MigrationsHistoryTable("__EFMigrationsHistory", options.Schema));
+
+        return new(optionsBuilder.Options, Options.Create(options));
+    }
+
+    private static string? GetConnectionString(string[] args)
+    {
+        for (var i = 0; i < args.Length; i++)
+        {
+            if (!string.Equals(args[i], "--connection", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            return i + 1 >= args.Length
+                ? throw new ArgumentException("Missing value for --connection.")
+                : args[i + 1];
+        }
+
+        return null;
     }
 }

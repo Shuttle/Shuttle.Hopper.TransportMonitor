@@ -63,6 +63,11 @@ services
         {
             options.ConnectionString = configuration.GetConnectionString("Automation")!;
         }
+    })
+    .UseTransportPlugins(configuration, options =>
+    {
+        options.PluginFolder = Environment.GetEnvironmentVariable("TRANSPORTS_FOLDER") ?? TransportPluginOptions.DefaultFolder;
+        options.SettingsFolder = configurationFolder;
     });
 ```
 
@@ -128,15 +133,79 @@ project) configures EF Core persistence and registers `IMonitoredTransportReposi
     `ConnectionString` defaults to `ConnectionStrings:Automation`; `Schema` defaults to `dbo`; with
     `ConfigureDatabase` (default `true`) the subscription table is created if missing.
 *   `Inbox` / other `Shuttle:Hopper` settings — standard Shuttle.Hopper bus configuration; the Server
-    project also configures Azure Storage Queues as its transport and routes `Shuttle.Pigeon.Messages`
-    commands to the Pigeon server via `MessageRoutes` (only used when Pigeon is configured).
+    project also routes `Shuttle.Pigeon.Messages` commands to the Pigeon server via `MessageRoutes`
+    (only used when Pigeon is configured).
 
 The set of transports actually being monitored (their URIs) lives in the SQL Server-backed
 `MonitoredTransport` table, not in `appsettings.json` — see
 [.scripts/monitored-transports.sql](.scripts/monitored-transports.sql) for seeding reference data.
 
-## Deployment
+### Transports
 
-`.package/` and `.pipelines/` contain the container packaging (Dockerfile, Kubernetes manifests,
-`package.msbuild`) and Azure Pipelines definitions used to build and deploy
-`Shuttle.Hopper.TransportMonitor.Server` as a container.
+The Server does not reference any Hopper transport. Transports are loaded when it starts, using
+[Shuttle.Hopper.Plugins](https://github.com/Shuttle/Shuttle.Hopper/blob/master/Shuttle.Hopper.Plugins/README.md).
+Each transport requires its binaries and a settings file, whose names are case-sensitive on Linux:
+
+| Location | Contents |
+|---|---|
+| `{TRANSPORTS_FOLDER}/{transport}` | The binaries of the transport. The `TRANSPORTS_FOLDER` environment variable is optional and defaults to the `transports` folder of the application. |
+| `{CONFIGURATION_FOLDER}/Shuttle.Hopper.{transport}.settings.json` | The settings of the transport, next to `appsettings.json`. A transport is only loaded when this file exists, and at least one is required. |
+
+A transport is required for the scheme of every URI that is used: the inbox, the message routes, the
+subscribers and every monitored transport. The host of the URI selects the child key of `Options`; for
+example, `azuresq://azure/{queue}` uses the following `Shuttle.Hopper.AzureStorageQueues.settings.json`:
+
+```json
+{
+  "Options": {
+    "azure": {
+      "ConnectionString": "UseDevelopmentStorage=true"
+    }
+  }
+}
+```
+
+Values may be overridden in `appsettings.json`, or the user secrets, using the
+`Shuttle:Hopper:Transports:{transport}` section, e.g.
+`Shuttle:Hopper:Transports:AzureStorageQueues:Options:azure:ConnectionString`.
+
+### Development
+
+The launch profile uses the `transports` folder in the root of the repository, which is not under source
+control. The Azure Storage Queues transport is active by default, and has to be downloaded before the Server
+is run, and again when its version changes:
+
+```powershell
+./.package/get-transport.ps1 -Package Shuttle.Hopper.AzureStorageQueues -Version 24.0.0-rc.1
+```
+
+## Docker images
+
+| Image | Contents |
+|---|---|
+| `shuttle/transportmonitor-server` | `Shuttle.Hopper.TransportMonitor.Server`, with the `AzureStorageQueues` and `RabbitMQ` transports. |
+| `shuttle/transportmonitor-sqlserver-linux` | Sql Server with a `TransportMonitor` database, for demonstration purposes only. |
+
+The images do not contain any settings. Mount `appsettings.json`, and the settings file of each transport
+that is used, in `/opt/shuttle.hopper.transportmonitor.server/`, and set `CONFIGURATION_FOLDER` to `.`.
+
+To use any other transport, download it using [`get-transport.ps1`](.package/get-transport.ps1) with
+`-Runtime linux-x64`, and include it in an image that is based on that of the Server:
+
+```dockerfile
+FROM shuttle/transportmonitor-server:{version}
+
+COPY ./transports/ /opt/shuttle.hopper.transportmonitor.server/transports/
+```
+
+### Building the images
+
+The following requires Docker, PowerShell and the .NET SDK. It creates the images, tagged with both the
+version and `latest`, as well as the migration bundles for Linux and Windows in `.package/deployment`:
+
+```powershell
+dotnet msbuild .package/package.msbuild -p:Version={version}
+```
+
+The images are pushed using `.package/docker-push.ps1`, which only pushes the `latest` tag for a stable
+version.

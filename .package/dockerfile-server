@@ -1,0 +1,7 @@
+FROM mcr.microsoft.com/dotnet/runtime:10.0
+
+COPY ./deployment/Shuttle.Hopper.TransportMonitor.Server/. /opt/shuttle.hopper.transportmonitor.server/.
+
+WORKDIR /opt/shuttle.hopper.transportmonitor.server/
+
+ENTRYPOINT ["dotnet", "Shuttle.Hopper.TransportMonitor.Server.dll"]

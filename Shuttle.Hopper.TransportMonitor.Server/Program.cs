@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Shuttle.Hopper.AzureStorageQueues;
+using Shuttle.Hopper.Plugins;
 using Shuttle.Hopper.SqlServer.Subscription;
 using Shuttle.Hopper.TransportMonitor.SqlServer;
 
@@ -99,17 +99,10 @@ internal class Program
                             options.ConnectionString = configuration.GetConnectionString("Automation") ?? throw new ApplicationException("Missing connection string 'Automation'.");
                         }
                     })
-                    .UseAzureStorageQueues(builder =>
+                    .UseTransportPlugins(configuration, options =>
                     {
-                        builder.Configure("azure", options =>
-                        {
-                            configuration.GetSection($"{AzureStorageQueueOptions.SectionName}").Bind(options);
-
-                            if (string.IsNullOrWhiteSpace(options.StorageAccount))
-                            {
-                                options.ConnectionString = configuration.GetConnectionString("azure") ?? throw new ApplicationException("Missing connection string 'azure'.");
-                            }
-                        });
+                        options.PluginFolder = Environment.GetEnvironmentVariable("TRANSPORTS_FOLDER") ?? TransportPluginOptions.DefaultFolder;
+                        options.SettingsFolder = configurationFolder;
                     });
             })
             .Build()
