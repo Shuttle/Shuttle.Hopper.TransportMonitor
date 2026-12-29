@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".gitignore" />
+    <File Path="LICENSE" />
+    <File Path="README.md" />
+  </Folder>
+  <Project Path="Shuttle.Hopper.TransportMonitor.Messages/Shuttle.Hopper.TransportMonitor.Messages.csproj" />
+  <Project Path="Shuttle.Hopper.TransportMonitor.Server/Shuttle.Hopper.TransportMonitor.Server.csproj" />
+  <Project Path="Shuttle.Hopper.TransportMonitor.SqlServer/Shuttle.Hopper.TransportMonitor.SqlServer.csproj" Id="d1a90ead-1dfc-4f6e-bbe9-d551df0b99d2" />
+  <Project Path="Shuttle.Hopper.TransportMonitor/Shuttle.Hopper.TransportMonitor.csproj" />
+</Solution>

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <UserSecretsId>55bc00f2-fd8e-4149-bf13-4208cb0a96e8</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Shuttle.Hopper.AzureStorageQueues" Version="24.0.0-rc.1" />
+    <PackageReference Include="Shuttle.Hopper.Scheduling.Messages" Version="1.0.0" />
+    <PackageReference Include="Shuttle.Hopper.SqlServer.Subscription" Version="24.0.0-rc.1" />
+    <PackageReference Include="Shuttle.Pigeon.Messages" Version="3.1.2-rc.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Shuttle.Hopper.TransportMonitor.Messages\Shuttle.Hopper.TransportMonitor.Messages.csproj" />
+    <ProjectReference Include="..\Shuttle.Hopper.TransportMonitor.SqlServer\Shuttle.Hopper.TransportMonitor.SqlServer.csproj" />
+    <ProjectReference Include="..\Shuttle.Hopper.TransportMonitor\Shuttle.Hopper.TransportMonitor.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="appsettings.json">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>

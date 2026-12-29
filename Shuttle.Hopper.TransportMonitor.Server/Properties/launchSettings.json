@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "Shuttle.Hopper.TransportMonitor.Server": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "CONFIGURATION_FOLDER": "."
+      }
+    }
+  }
+}
