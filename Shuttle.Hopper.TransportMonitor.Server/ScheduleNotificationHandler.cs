@@ -20,7 +20,7 @@ public class ScheduleNotificationHandler(ILogger<ScheduleNotificationHandler> lo
 
             foreach (var monitoredTransport in (await monitoredTransportRepository.AllAsync(cancellationToken)).Where(item => item.ShouldNotify))
             {
-                logger.LogInformation($"[checking] : transport uri '{monitoredTransport}'");
+                logger.LogInformation($"[checking] : transport uri '{monitoredTransport.TransportUri}'");
 
                 try
                 {
@@ -28,11 +28,11 @@ public class ScheduleNotificationHandler(ILogger<ScheduleNotificationHandler> lo
 
                     if (!await queue.HasPendingAsync(cancellationToken))
                     {
-                        logger.LogInformation($"[empty] : transport uri '{monitoredTransport}'");
+                        logger.LogInformation($"[empty] : transport uri '{monitoredTransport.TransportUri}'");
                         continue;
                     }
 
-                    logger.LogInformation($"[not-empty] : transport uri '{monitoredTransport}'");
+                    logger.LogInformation($"[not-empty] : transport uri '{monitoredTransport.TransportUri}'");
 
                     transportUrisNotEmpty.Add(monitoredTransport.TransportUri);
 
@@ -40,7 +40,7 @@ public class ScheduleNotificationHandler(ILogger<ScheduleNotificationHandler> lo
                 }
                 catch (Exception ex)
                 {
-                    logger.LogError(ex, $"An error occurred while monitoring the transport uri '{monitoredTransport}'.");
+                    logger.LogError(ex, $"An error occurred while monitoring the transport uri '{monitoredTransport.TransportUri}'.");
                 }
             }
 
