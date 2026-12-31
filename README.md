@@ -53,6 +53,11 @@ services
         options.ConnectionString = configuration.GetConnectionString("Automation");
     })
     .Services
+    .AddPlugins(configuration, options =>
+    {
+        options.PluginFolder = Environment.GetEnvironmentVariable("PLUGINS_FOLDER") ?? options.PluginFolder;
+        options.SettingsFolder = configurationFolder;
+    })
     .AddHopper(options => configuration.GetSection(HopperOptions.SectionName).Bind(options))
     .AddMessageHandlersFrom(typeof(Program).Assembly)
     .UseSqlServerSubscription(options =>
@@ -63,11 +68,6 @@ services
         {
             options.ConnectionString = configuration.GetConnectionString("Automation")!;
         }
-    })
-    .UseTransportPlugins(configuration, options =>
-    {
-        options.PluginFolder = Environment.GetEnvironmentVariable("TRANSPORTS_FOLDER") ?? TransportPluginOptions.DefaultFolder;
-        options.SettingsFolder = configurationFolder;
     });
 ```
 
@@ -143,12 +143,12 @@ The set of transports actually being monitored (their URIs) lives in the SQL Ser
 ### Transports
 
 The Server does not reference any Hopper transport. Transports are loaded when it starts, using
-[Shuttle.Hopper.Plugins](https://github.com/Shuttle/Shuttle.Hopper/blob/master/Shuttle.Hopper.Plugins/README.md).
+[Shuttle.Plugins](https://github.com/Shuttle/Shuttle.PlugIns).
 Each transport requires its binaries and a settings file, whose names are case-sensitive on Linux:
 
 | Location | Contents |
 |---|---|
-| `{TRANSPORTS_FOLDER}/{transport}` | The binaries of the transport. The `TRANSPORTS_FOLDER` environment variable is optional and defaults to the `transports` folder of the application. |
+| `{PLUGINS_FOLDER}/Shuttle.Hopper.{transport}` | The binaries of the transport. The `PLUGINS_FOLDER` environment variable is optional and defaults to the `plugins` folder of the application. |
 | `{CONFIGURATION_FOLDER}/Shuttle.Hopper.{transport}.settings.json` | The settings of the transport, next to `appsettings.json`. A transport is only loaded when this file exists, and at least one is required. |
 
 A transport is required for the scheme of every URI that is used: the inbox, the message routes, the
@@ -166,17 +166,17 @@ example, `azuresq://azure/{queue}` uses the following `Shuttle.Hopper.AzureStora
 ```
 
 Values may be overridden in `appsettings.json`, or the user secrets, using the
-`Shuttle:Hopper:Transports:{transport}` section, e.g.
-`Shuttle:Hopper:Transports:AzureStorageQueues:Options:azure:ConnectionString`.
+`Shuttle:Plugins:Shuttle.Hopper.{transport}` section, e.g.
+`Shuttle:Plugins:Shuttle.Hopper.AzureStorageQueues:Options:azure:ConnectionString`.
 
 ### Development
 
-The launch profile uses the `transports` folder in the root of the repository, which is not under source
+The launch profile uses the `plugins` folder in the root of the repository, which is not under source
 control. The Azure Storage Queues transport is active by default, and has to be downloaded before the Server
 is run, and again when its version changes:
 
 ```powershell
-./.package/get-transport.ps1 -Package Shuttle.Hopper.AzureStorageQueues -Version 24.0.0-rc.1
+./.package/get-plugin.ps1 -Package Shuttle.Hopper.AzureStorageQueues -Version 24.0.0-rc.1
 ```
 
 ## Docker images
@@ -193,7 +193,7 @@ and the settings file of each transport that is used, and specify it using `CONF
 
 Each transport is available as an image that contains only its binaries, such as
 `shuttle/hopper-transport-azurestoragequeues`; see
-[Transport images](https://github.com/Shuttle/Shuttle.Hopper/blob/master/Shuttle.Hopper.Plugins/README.md#transport-images)
+[Plugins](https://github.com/Shuttle/Shuttle.Hopper/blob/master/README.md#plugins)
 for all of them. The tag is the version of `Shuttle.Hopper`, and has to have the same major version as that
 used by Shuttle.Hopper.TransportMonitor, which is `24` for Shuttle.Hopper.TransportMonitor `1.0.0`.
 
@@ -202,13 +202,13 @@ used by Shuttle.Hopper.TransportMonitor, which is `24` for Shuttle.Hopper.Transp
 Copy the transport to a volume:
 
 ```powershell
-docker run --rm -v transportmonitor-transports:/transports shuttle/hopper-transport-azurestoragequeues:24.0.0-rc.1
+docker run --rm -v transportmonitor-plugins:/target shuttle/hopper-transport-azurestoragequeues:24.0.0-rc.1
 ```
 
 Then specify the volume, and the settings file of the transport, for the Server:
 
 ```powershell
-docker run -d --name transportmonitor-server -e "CONFIGURATION_FOLDER=/configuration" -e "TRANSPORTS_FOLDER=/transports" -v "transportmonitor-transports:/transports:ro" -v "{folder}/server-appsettings.json:/configuration/appsettings.json:ro" -v "{folder}/Shuttle.Hopper.AzureStorageQueues.settings.json:/configuration/Shuttle.Hopper.AzureStorageQueues.settings.json:ro" shuttle/transportmonitor-server:{version}
+docker run -d --name transportmonitor-server -e "CONFIGURATION_FOLDER=/configuration" -e "PLUGINS_FOLDER=/plugins" -v "transportmonitor-plugins:/plugins:ro" -v "{folder}/server-appsettings.json:/configuration/appsettings.json:ro" -v "{folder}/Shuttle.Hopper.AzureStorageQueues.settings.json:/configuration/Shuttle.Hopper.AzureStorageQueues.settings.json:ro" shuttle/transportmonitor-server:{version}
 ```
 
 More than one transport may be copied to the same volume, since one is required for the scheme of every
@@ -227,7 +227,7 @@ template: {
       name: 'transport'
       image: transportImage
       volumeMounts: [
-        { volumeName: 'transports', mountPath: '/transports' }
+        { volumeName: 'plugins', mountPath: '/target' }
       ]
     }
   ]
@@ -237,16 +237,16 @@ template: {
       image: transportMonitorServerImage
       env: [
         { name: 'CONFIGURATION_FOLDER', value: '/configuration' }
-        { name: 'TRANSPORTS_FOLDER', value: '/transports' }
+        { name: 'PLUGINS_FOLDER', value: '/plugins' }
       ]
       volumeMounts: [
-        { volumeName: 'transports', mountPath: '/transports' }
+        { volumeName: 'plugins', mountPath: '/plugins' }
         { volumeName: 'configuration', mountPath: '/configuration' }
       ]
     }
   ]
   volumes: [
-    { name: 'transports', storageType: 'EmptyDir' }
+    { name: 'plugins', storageType: 'EmptyDir' }
     {
       name: 'configuration'
       storageType: 'Secret'
@@ -262,22 +262,22 @@ template: {
 #### Custom image
 
 The transport may also be included in an image that is based on that of the Server, in which case
-`TRANSPORTS_FOLDER` is not required:
+`PLUGINS_FOLDER` is not required:
 
 ```dockerfile
 FROM shuttle/transportmonitor-server:{version}
 
-COPY --from=shuttle/hopper-transport-azurestoragequeues:24.0.0-rc.1 /plugins/ /opt/shuttle.hopper.transportmonitor.server/transports/
+COPY --from=shuttle/hopper-transport-azurestoragequeues:24.0.0-rc.1 /plugins/ /opt/shuttle.hopper.transportmonitor.server/plugins/
 ```
 
 #### Other transports
 
 A transport that does not have an image is downloaded using the
-[`get-transport.ps1`](.package/get-transport.ps1) script, which requires PowerShell, the .NET SDK and access
+[`get-plugin.ps1`](.package/get-plugin.ps1) script, which requires PowerShell, the .NET SDK and access
 to the NuGet sources. The folder that it creates may be mounted, or copied to a custom image:
 
 ```powershell
-./.package/get-transport.ps1 -Package {package} -Version {version} -Runtime linux-x64
+./.package/get-plugin.ps1 -Package {package} -Version {version} -Runtime linux-x64
 ```
 
 ### Building the images

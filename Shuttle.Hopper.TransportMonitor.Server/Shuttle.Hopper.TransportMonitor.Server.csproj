@@ -9,7 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Shuttle.Hopper.Plugins" Version="24.0.0-rc.1" />
+    <PackageReference Include="Shuttle.Plugins" Version="1.0.0-rc.1" />
     <PackageReference Include="Shuttle.Hopper.Scheduling.Messages" Version="1.0.0" />
     <PackageReference Include="Shuttle.Hopper.SqlServer.Subscription" Version="24.0.0-rc.1" />
     <PackageReference Include="Shuttle.Pigeon.Messages" Version="3.1.2-rc.1" />

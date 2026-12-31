@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Shuttle.Hopper.Plugins;
 using Shuttle.Hopper.SqlServer.Subscription;
 using Shuttle.Hopper.TransportMonitor.SqlServer;
+using Shuttle.Plugins;
 
 namespace Shuttle.Hopper.TransportMonitor.Server;
 
@@ -85,6 +85,11 @@ internal class Program
                         options.ConnectionString = configuration.GetConnectionString("Automation") ?? throw new ApplicationException("Missing connection string 'Automation'.");
                     })
                     .Services
+                    .AddPlugins(configuration, options =>
+                    {
+                        options.PluginFolder = Environment.GetEnvironmentVariable("PLUGINS_FOLDER") ?? options.PluginFolder;
+                        options.SettingsFolder = configurationFolder;
+                    })
                     .AddHopper(options =>
                     {
                         configuration.GetSection(HopperOptions.SectionName).Bind(options);
@@ -98,11 +103,6 @@ internal class Program
                         {
                             options.ConnectionString = configuration.GetConnectionString("Automation") ?? throw new ApplicationException("Missing connection string 'Automation'.");
                         }
-                    })
-                    .UseTransportPlugins(configuration, options =>
-                    {
-                        options.PluginFolder = Environment.GetEnvironmentVariable("TRANSPORTS_FOLDER") ?? TransportPluginOptions.DefaultFolder;
-                        options.SettingsFolder = configurationFolder;
                     });
             })
             .Build()
