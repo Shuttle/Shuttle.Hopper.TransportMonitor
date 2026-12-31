@@ -183,19 +183,101 @@ is run, and again when its version changes:
 
 | Image | Contents |
 |---|---|
-| `shuttle/transportmonitor-server` | `Shuttle.Hopper.TransportMonitor.Server`, with the `AzureStorageQueues` and `RabbitMQ` transports. |
+| `shuttle/transportmonitor-server` | `Shuttle.Hopper.TransportMonitor.Server`. |
 | `shuttle/transportmonitor-sqlserver-linux` | Sql Server with a `TransportMonitor` database, for demonstration purposes only. |
 
-The images do not contain any settings. Mount `appsettings.json`, and the settings file of each transport
-that is used, in `/opt/shuttle.hopper.transportmonitor.server/`, and set `CONFIGURATION_FOLDER` to `.`.
+The images do not contain any settings, nor any transport. Mount a folder that contains `appsettings.json`,
+and the settings file of each transport that is used, and specify it using `CONFIGURATION_FOLDER`.
 
-To use any other transport, download it using [`get-transport.ps1`](.package/get-transport.ps1) with
-`-Runtime linux-x64`, and include it in an image that is based on that of the Server:
+### Adding a transport
+
+Each transport is available as an image that contains only its binaries, such as
+`shuttle/hopper-transport-azurestoragequeues`; see
+[Transport images](https://github.com/Shuttle/Shuttle.Hopper/blob/master/Shuttle.Hopper.Plugins/README.md#transport-images)
+for all of them. The tag is the version of `Shuttle.Hopper`, and has to have the same major version as that
+used by Shuttle.Hopper.TransportMonitor, which is `24` for Shuttle.Hopper.TransportMonitor `1.0.0`.
+
+#### Docker
+
+Copy the transport to a volume:
+
+```powershell
+docker run --rm -v transportmonitor-transports:/transports shuttle/hopper-transport-azurestoragequeues:24.0.0-rc.1
+```
+
+Then specify the volume, and the settings file of the transport, for the Server:
+
+```powershell
+docker run -d --name transportmonitor-server -e "CONFIGURATION_FOLDER=/configuration" -e "TRANSPORTS_FOLDER=/transports" -v "transportmonitor-transports:/transports:ro" -v "{folder}/server-appsettings.json:/configuration/appsettings.json:ro" -v "{folder}/Shuttle.Hopper.AzureStorageQueues.settings.json:/configuration/Shuttle.Hopper.AzureStorageQueues.settings.json:ro" shuttle/transportmonitor-server:{version}
+```
+
+More than one transport may be copied to the same volume, since one is required for the scheme of every
+monitored transport. Run the transport image again, and restart the container, to use another version of the
+transport.
+
+#### Azure Container Apps
+
+An init container copies the transport to a volume that only exists for the replica, and the settings files
+are mounted from secrets:
+
+```bicep
+template: {
+  initContainers: [
+    {
+      name: 'transport'
+      image: transportImage
+      volumeMounts: [
+        { volumeName: 'transports', mountPath: '/transports' }
+      ]
+    }
+  ]
+  containers: [
+    {
+      name: 'transportmonitor-server'
+      image: transportMonitorServerImage
+      env: [
+        { name: 'CONFIGURATION_FOLDER', value: '/configuration' }
+        { name: 'TRANSPORTS_FOLDER', value: '/transports' }
+      ]
+      volumeMounts: [
+        { volumeName: 'transports', mountPath: '/transports' }
+        { volumeName: 'configuration', mountPath: '/configuration' }
+      ]
+    }
+  ]
+  volumes: [
+    { name: 'transports', storageType: 'EmptyDir' }
+    {
+      name: 'configuration'
+      storageType: 'Secret'
+      secrets: [
+        { secretRef: 'appsettings', path: 'appsettings.json' }
+        { secretRef: 'transport-settings', path: 'Shuttle.Hopper.AzureStorageQueues.settings.json' }
+      ]
+    }
+  ]
+}
+```
+
+#### Custom image
+
+The transport may also be included in an image that is based on that of the Server, in which case
+`TRANSPORTS_FOLDER` is not required:
 
 ```dockerfile
 FROM shuttle/transportmonitor-server:{version}
 
-COPY ./transports/ /opt/shuttle.hopper.transportmonitor.server/transports/
+COPY --from=shuttle/hopper-transport-azurestoragequeues:24.0.0-rc.1 /plugins/ /opt/shuttle.hopper.transportmonitor.server/transports/
+```
+
+#### Other transports
+
+A transport that does not have an image is downloaded using the
+[`get-transport.ps1`](.package/get-transport.ps1) script, which requires PowerShell, the .NET SDK and access
+to the NuGet sources. The folder that it creates may be mounted, or copied to a custom image:
+
+```powershell
+./.package/get-transport.ps1 -Package {package} -Version {version} -Runtime linux-x64
 ```
 
 ### Building the images

@@ -10,14 +10,10 @@
         <BundleName>shuttle-hopper-transportmonitor-efbundle</BundleName>
         <!-- Only required to create the context while bundling: without it the user secrets would be read. -->
         <BundleArguments>-- --connection &quot;Server=.;Database=TransportMonitor&quot;</BundleArguments>
-        <TransportVersion>24.0.0-rc.1</TransportVersion>
     </PropertyGroup>
 
     <ItemGroup>
         <ProjectReference Include="$(ServerProject)" />
-        <!-- The transports included in the server image; see the README to use any other transport. -->
-        <Transport Include="Shuttle.Hopper.AzureStorageQueues" />
-        <Transport Include="Shuttle.Hopper.RabbitMQ" />
         <DockerFile Include="$(MSBuildProjectDirectory)/dockerfile-server">
             <Name>shuttle/transportmonitor-server</Name>
         </DockerFile>
@@ -54,9 +50,6 @@
         </ItemGroup>
 
         <Delete Files="@(AppSettingsFiles)" />
-
-        <Exec
-            Command="pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)/get-transport.ps1&quot; -Package @(Transport, ',') -Version $(TransportVersion) -Runtime $(LinuxRuntimeIdentifier) -OutputFolder &quot;$(DeploymentFolder)/Shuttle.Hopper.TransportMonitor.Server/transports&quot;" />
 
         <Exec
             Command="docker build -t %(DockerFile.Name):latest -t %(DockerFile.Name):$(Version) -f &quot;%(DockerFile.Identity)&quot; &quot;$(MSBuildProjectDirectory)&quot;" />
